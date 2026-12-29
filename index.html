@@ -1,0 +1,917 @@
+<!doctype html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Simulador: Embargo Automatizado · TryCore</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --ink: #0f172a;
+      --muted: #475569;
+      --accent: #0d9488;
+      --accent-soft: rgba(13, 148, 136, 0.12);
+      --accent-ink: #ffffff;
+      --ok: #0f766e;
+      --ok-soft: rgba(15, 118, 110, 0.12);
+      --warn: #b45309;
+      --warn-soft: rgba(180, 83, 9, 0.12);
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      font-family: "Inter", system-ui, -apple-system, sans-serif;
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #050f24;
+      --surface: #0b1c3d;
+      --surface-2: #11264f;
+      --ink: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #2dd4bf;
+      --accent-soft: rgba(45, 212, 191, 0.14);
+      --accent-ink: #04131c;
+      --ok: #34d399;
+      --ok-soft: rgba(52, 211, 153, 0.14);
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, 0.14);
+      --border: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(148, 163, 184, 0.28);
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--ink);
+      background-image: radial-gradient(circle at top right, var(--accent-soft), transparent 45%);
+      min-height: 100dvh;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .app-surface {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: 0 18px 42px -20px rgba(0, 0, 0, 0.35);
+    }
+
+    .app-surface-2 {
+      background-color: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+
+    .chip {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      transition: all 0.2s ease;
+    }
+
+    .chip:hover {
+      border-color: var(--border-strong);
+      color: var(--ink);
+    }
+
+    .chip[aria-pressed="true"] {
+      background-color: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--ink);
+    }
+
+    .step-bar {
+      display: block;
+      height: 5px;
+      border-radius: 999px;
+      background-color: var(--border-strong);
+      transition: background-color 0.25s ease;
+    }
+
+    .step-btn .step-title {
+      color: var(--muted);
+      transition: color 0.2s ease;
+    }
+
+    .step-btn.done .step-bar {
+      background-color: rgba(45, 212, 191, 0.55);
+    }
+
+    .step-btn[aria-current="step"] .step-bar {
+      background-color: var(--accent);
+    }
+
+    .step-btn[aria-current="step"] .step-title {
+      color: var(--ink);
+    }
+
+    .tab-btn {
+      position: relative;
+      color: var(--muted);
+      transition: color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .tab-btn[aria-selected="true"] {
+      background-color: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14), 0 0 0 1px var(--border-strong);
+    }
+
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .animate-in {
+      animation: fadeSlideIn 0.28s ease both;
+    }
+
+    details[open] summary .chevron {
+      transform: rotate(180deg);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .animate-in { animation: none; }
+    }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-teal-400/30">
+
+  <main class="w-full max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
+
+    <!-- 1) Encabezado -->
+    <header class="flex items-start justify-between gap-4 mb-6">
+      <div>
+        <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider mb-2" style="background-color: var(--accent-soft); color: var(--accent);">
+          <span class="w-1.5 h-1.5 rounded-full" style="background-color: var(--accent);"></span>
+          Simulador interactivo
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight" style="color: var(--ink);">
+          Embargo automatizado
+        </h1>
+        <p class="text-sm mt-1" style="color: var(--muted);">
+          Orquestación de extremo a extremo con IA Documental, RPA y BPM.
+        </p>
+      </div>
+
+      <button
+        id="themeBtn"
+        type="button"
+        class="app-surface rounded-xl px-3 py-2 text-xs font-semibold shrink-0 cursor-pointer inline-flex items-center gap-1.5"
+        style="color: var(--ink);"
+      >
+        <span id="themeLabel">Claro</span>
+      </button>
+    </header>
+
+    <!-- 2) Selector de escenarios -->
+    <div class="flex flex-wrap gap-2 mb-5" role="group" aria-label="Escenarios de simulación">
+      <button type="button" data-sc="std" aria-pressed="true" class="chip px-3.5 py-2 rounded-full text-xs font-semibold cursor-pointer">
+        Caso estándar
+      </button>
+      <button type="button" data-sc="homo" aria-pressed="false" class="chip px-3.5 py-2 rounded-full text-xs font-semibold cursor-pointer">
+        Alerta homónimo
+      </button>
+      <button type="button" data-sc="partial" aria-pressed="false" class="chip px-3.5 py-2 rounded-full text-xs font-semibold cursor-pointer">
+        Saldo parcial
+      </button>
+    </div>
+
+    <!-- 3) Stepper de 4 etapas -->
+    <ol id="stepper" class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5"></ol>
+
+    <!-- 4) Tarjeta principal -->
+    <section class="app-surface rounded-3xl p-5 sm:p-6" aria-live="polite">
+      <!-- Barra superior de capa y métricas -->
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <span
+          id="badge"
+          class="inline-flex items-center px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider"
+          style="background-color: var(--accent-soft); color: var(--accent);"
+        ></span>
+
+        <div class="flex items-center gap-2 text-xs">
+          <div class="app-surface-2 px-2.5 py-1 rounded-lg">
+            <span style="color: var(--muted);">SLA</span>
+            <strong id="metricSla" class="font-mono font-bold ml-1" style="color: var(--ink);"></strong>
+          </div>
+          <div class="app-surface-2 px-2.5 py-1 rounded-lg">
+            <span style="color: var(--muted);">Confianza</span>
+            <strong id="metricConf" class="font-mono font-bold ml-1" style="color: var(--ink);"></strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Título y descripción de la etapa -->
+      <div id="stageHeader" class="mb-5">
+        <h2 id="title" class="text-xl sm:text-2xl font-bold tracking-tight"></h2>
+        <p id="desc" class="text-sm sm:text-[15px] leading-relaxed mt-1.5" style="color: var(--muted);"></p>
+      </div>
+
+      <!-- Pestañas: Registros / Auditoría vs. Análisis técnico -->
+      <div class="app-surface-2 p-1 rounded-xl inline-flex w-full sm:w-auto mb-5" role="tablist" aria-label="Vista de detalle de la etapa">
+        <button
+          id="tabAudit"
+          type="button"
+          role="tab"
+          aria-selected="true"
+          aria-controls="panelAudit"
+          class="tab-btn flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5"
+        >
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 11l3 3L22 4"></path>
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+          </svg>
+          <span>Registros y auditoría</span>
+        </button>
+        <button
+          id="tabArch"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          aria-controls="panelArch"
+          class="tab-btn flex-1 sm:flex-none px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5"
+        >
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+            <polyline points="2 17 12 22 22 17"></polyline>
+            <polyline points="2 12 12 17 22 12"></polyline>
+          </svg>
+          <span>Análisis técnico (IA / RPA / BPM)</span>
+        </button>
+      </div>
+
+      <!-- Panel 1: Registros estructurados y auditoría -->
+      <div id="panelAudit" role="tabpanel" aria-labelledby="tabAudit">
+        <div id="rows" class="space-y-2.5"></div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
+          <div class="app-surface-2 rounded-2xl p-3.5">
+            <div class="text-[11px] font-bold uppercase tracking-wider mb-2 flex items-center gap-1.5" style="color: var(--muted);">
+              <svg class="w-3.5 h-3.5" style="color: var(--accent);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polyline points="12 6 12 12 16 14"></polyline>
+              </svg>
+              <span>Reglas y validaciones</span>
+            </div>
+            <ul id="rulesList" class="space-y-1.5 text-xs leading-snug"></ul>
+          </div>
+
+          <div class="app-surface-2 rounded-2xl p-3.5 flex flex-col justify-between gap-2">
+            <div>
+              <div class="text-[11px] font-bold uppercase tracking-wider mb-1.5 flex items-center gap-1.5" style="color: var(--muted);">
+                <svg class="w-3.5 h-3.5" style="color: var(--accent);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                </svg>
+                <span>Control de excepciones / Kill-switch</span>
+              </div>
+              <p id="exceptionDesc" class="text-xs leading-relaxed" style="color: var(--ink);"></p>
+            </div>
+            <div class="flex items-center justify-between text-[11px] pt-2" style="border-top: 1px solid var(--border); color: var(--muted);">
+              <span>Latencia del paso</span>
+              <strong id="stepLatency" class="font-mono font-semibold" style="color: var(--ink);"></strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel 2: Análisis exhaustivo IA / RPA / BPM -->
+      <div id="panelArch" role="tabpanel" aria-labelledby="tabArch" class="hidden space-y-3">
+        <div class="app-surface-2 rounded-2xl p-4">
+          <div class="text-[11px] font-bold uppercase tracking-wider mb-1.5" style="color: var(--accent);">
+            Diagnóstico del documento y flujo
+          </div>
+          <p id="archSummary" class="text-xs sm:text-sm leading-relaxed" style="color: var(--ink);"></p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5" id="archEngines"></div>
+
+        <div class="app-surface-2 rounded-2xl p-3.5">
+          <div class="text-[11px] font-bold uppercase tracking-wider mb-1.5" style="color: var(--muted);">
+            Interacción entre motores en este escenario
+          </div>
+          <p id="archFlow" class="text-xs font-mono leading-relaxed" style="color: var(--ink);"></p>
+        </div>
+      </div>
+
+      <!-- Pie de tarjeta con trazabilidad -->
+      <div class="mt-6 pt-4 flex flex-wrap items-center justify-between gap-2 text-xs" style="border-top: 1px solid var(--border); color: var(--muted);">
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 opacity-75" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+            </svg>
+            <span id="trace" class="font-mono"></span>
+          </div>
+          <span class="font-mono text-[11px] px-2 py-0.5 rounded-md" style="background-color: var(--surface-2); color: var(--muted);" id="traceHash"></span>
+        </div>
+        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-semibold" style="background-color: var(--surface-2); color: var(--ink);">
+          <span class="w-1.5 h-1.5 rounded-full" id="gateDot" style="background-color: var(--accent);"></span>
+          <span id="gate"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5) Controles de navegación -->
+    <div class="grid grid-cols-[1fr_2fr_auto] gap-2.5 mt-4">
+      <button
+        id="prevBtn"
+        type="button"
+        class="app-surface rounded-xl px-4 py-3 text-sm font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+        style="color: var(--ink);"
+      >
+        Atrás
+      </button>
+
+      <button
+        id="nextBtn"
+        type="button"
+        class="rounded-xl px-4 py-3 text-sm font-bold cursor-pointer inline-flex items-center justify-center gap-2 transition hover:brightness-110"
+        style="background-color: var(--accent); color: var(--accent-ink);"
+      >
+        <span id="nextLabel">Siguiente</span>
+        <svg id="nextIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="9 18 15 12 9 6"></polyline>
+        </svg>
+      </button>
+
+      <button
+        id="resetBtn"
+        type="button"
+        title="Reiniciar simulación"
+        aria-label="Reiniciar simulación"
+        class="app-surface rounded-xl px-4 py-3 text-sm font-semibold cursor-pointer"
+        style="color: var(--ink);"
+      >
+        ↺
+      </button>
+    </div>
+
+    <!-- 6) Inspector técnico JSON colapsable -->
+    <details class="app-surface rounded-2xl mt-4 overflow-hidden">
+      <summary class="px-4 py-3 text-xs font-bold uppercase tracking-wider cursor-pointer flex items-center justify-between select-none" style="color: var(--muted);">
+        <span>Inspector técnico / Payload JSON</span>
+        <svg class="chevron w-4 h-4 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+      </summary>
+      <div class="px-4 pb-4 pt-1" style="border-top: 1px solid var(--border);">
+        <div class="flex justify-end mb-2">
+          <button
+            id="copyJsonBtn"
+            type="button"
+            class="app-surface-2 rounded-lg px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+            style="color: var(--ink);"
+          >
+            Copiar JSON
+          </button>
+        </div>
+        <pre id="jsonView" class="app-surface-2 rounded-xl p-3.5 text-[11px] sm:text-xs font-mono overflow-x-auto leading-relaxed" style="color: var(--ink);"></pre>
+      </div>
+    </details>
+
+    <!-- 7) Pie de página profesional con la marquilla de TryCore -->
+    <footer class="mt-8 pt-6" style="border-top: 1px solid var(--border);">
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
+        <div class="flex items-center gap-3">
+          <div
+            class="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm tracking-tight shrink-0"
+            style="background: linear-gradient(135deg, var(--accent), #0284c7); color: #04131c; box-shadow: 0 6px 16px -6px var(--accent);"
+            aria-hidden="true"
+          >
+            TC
+          </div>
+          <div>
+            <div class="text-sm font-bold tracking-tight" style="color: var(--ink);">
+              Desarrollado por <span style="color: var(--accent);">TryCore</span>
+            </div>
+            <div class="text-xs" style="color: var(--muted);">
+              Soluciones de Automatización Inteligente · IA · RPA · BPM
+            </div>
+          </div>
+        </div>
+
+        <div class="text-[11px] leading-relaxed sm:text-right" style="color: var(--muted);">
+          <div>Simulación ilustrativa con datos ficticios.</div>
+          <div>No representa un sistema productivo ni tiempos legales vinculantes.</div>
+        </div>
+      </div>
+    </footer>
+
+  </main>
+
+  <script>
+    const SCENARIOS = {
+      std: {
+        id: "EMB-2026-001",
+        name: "Caso estándar",
+        archSummary: "El oficio DEMO-001.pdf presenta buena calidad de escaneo (300 DPI) y estructura estándar. Permite procesamiento recto (Straight-Through Processing) en IA y RPA, reservando la intervención humana únicamente para la firma legal final en el BPM.",
+        archFlow: "Ingesta (PDF/SHA-256) → IA Documental (OCR+LLM ≥95%) → RPA (Core bancario R/W) → BPM (SLA + firma humana)",
+        engines: {
+          ia: "OCR de alta precisión + extracción NER. Valida dígito de verificación y consistencia de cuantía sin ambigüedad.",
+          rpa: "Consulta CIF por identificación, recorre 2 cuentas activas y registra la medida cautelar de forma transaccional.",
+          bpm: "Mide el SLA extremo a extremo (45 s), consolida evidencias y bloquea el cierre hasta la firma del área legal."
+        },
+        steps: [
+          {
+            layer: "INGESTA",
+            shortLabel: "Recepción",
+            sla: "00:02",
+            latency: "1.8 s",
+            conf: "100%",
+            hash: "sha256:9f4a…c81d",
+            title: "Oficio radicado en bandeja",
+            desc: "El documento ingresa de forma automática desde el canal judicial y se asigna un identificador único de trazabilidad.",
+            gate: "Automático",
+            gateType: "ok",
+            rules: [
+              "Formato PDF/A íntegro y libre de malware",
+              "Firma electrónica del juzgado verificada",
+              "Duplicidad descartada contra últimos 90 días"
+            ],
+            exception: "Sin excepciones. Kill-switch en espera (estado nominal).",
+            rows: [
+              ["Archivo", "DEMO-001.pdf", "", "100%"],
+              ["Canal", "Portal judicial (demo)", "", "100%"],
+              ["Calidad escaneo", "300 DPI (óptima)", "ok", "99.8%"],
+              ["Estado", "En cola de lectura", "", "100%"]
+            ]
+          },
+          {
+            layer: "IA DOCUMENTAL",
+            shortLabel: "IA lee",
+            sla: "00:11",
+            latency: "8.9 s",
+            conf: "98.4%",
+            hash: "sha256:4e1c…b72a",
+            title: "Extracción y validación de entidades",
+            desc: "OCR y modelos de lenguaje estructuran partes procesales, identificación, cuantía y juzgado con validación de formato.",
+            gate: "Umbral ≥ 95%",
+            gateType: "ok",
+            rules: [
+              "Todos los campos obligatorios presentes (4/4)",
+              "Confianza ponderada superior al umbral (98.4% ≥ 95%)",
+              "Cuantía coherente entre texto y valor numérico"
+            ],
+            exception: "No se activa revisión humana anticipada. Confianza óptima.",
+            rows: [
+              ["Demandado", "Persona de Prueba Uno", "", "98.9%"],
+              ["Identificación", "DEMO-123456", "", "99.4%"],
+              ["Cuantía", "$5.000.000", "", "97.8%"],
+              ["Demandante", "Empresa Imaginaria", "", "97.5%"]
+            ]
+          },
+          {
+            layer: "RPA",
+            shortLabel: "Robot ejecuta",
+            sla: "00:38",
+            latency: "26.4 s",
+            conf: "99.9%",
+            hash: "sha256:a20f…e14c",
+            title: "Ejecución en sistemas legados",
+            desc: "El robot consulta titularidad en el core bancario, verifica cuentas activas, aplica la medida cautelar y genera el borrador.",
+            gate: "Sin bloqueos",
+            gateType: "ok",
+            rules: [
+              "Coincidencia exacta de documento en core CIF",
+              "Saldo disponible cubre 100% de la cuantía",
+              "Comprobante de retención capturado y anexado"
+            ],
+            exception: "Escritura autorizada. Sin reintentos ni caídas de sesión.",
+            rows: [
+              ["Cruce CIF", "Coincidencia exacta", "ok", "100%"],
+              ["Cuentas activas", "2 consultadas", "ok", "100%"],
+              ["Afectación", "Registrada", "ok", "99.9%"],
+              ["Respuesta", "Borrador listo", "ok", "99.8%"]
+            ]
+          },
+          {
+            layer: "BPM",
+            shortLabel: "BPM coordina",
+            sla: "00:45",
+            latency: "6.5 s",
+            conf: "100%",
+            hash: "sha256:d8b3…09f4",
+            title: "Control de SLA y cierre auditado",
+            desc: "El orquestador consolida las evidencias, verifica cumplimiento de términos y deja el expediente listo para firma legal.",
+            gate: "Aprobación humana",
+            gateType: "warn",
+            rules: [
+              "Pista de auditoría inmutable firmada con hash",
+              "SLA interno cumplido (00:45 / límite 04:00:00)",
+              "Compuerta final exige firma de apoderado"
+            ],
+            exception: "En espera de aprobación humana para despacho al juzgado.",
+            rows: [
+              ["Radicación", "Cumplida", "ok", "100%"],
+              ["Registro", "Cumplido", "ok", "100%"],
+              ["Revisión legal", "Pendiente firma", "warn", "—"],
+              ["Plazo legal", "Dentro de término", "ok", "100%"]
+            ]
+          }
+        ]
+      },
+      homo: {
+        id: "EMB-2026-014",
+        name: "Alerta homónimo",
+        archSummary: "El oficio DEMO-014.pdf llega escaneado a baja resolución (180 DPI), afectando la lectura del dígito de verificación. La arquitectura prioriza evitar falsos positivos: la IA dispara una alerta, el RPA activa su kill-switch (solo lectura) y el BPM enruta a un analista senior.",
+        archFlow: "Ingesta (180 DPI) → IA Documental (Conf 74.2% < 95%) → RPA (Kill-switch: RO) → BPM (Mesa de control)",
+        engines: {
+          ia: "Detecta baja nitidez y devuelve dos candidatos posibles. Asigna puntaje de confianza bajo para bloquear el pase recto.",
+          rpa: "Respeta la bandera de riesgo del motor de reglas: ejecuta únicamente consulta pasiva y omite cualquier bloqueo de saldo.",
+          bpm: "Crea una tarea prioritaria con recorte visual del oficio, asigna SLA de 2 horas y registra la trazabilidad de la pausa."
+        },
+        steps: [
+          {
+            layer: "INGESTA",
+            shortLabel: "Recepción",
+            sla: "00:03",
+            latency: "2.7 s",
+            conf: "100%",
+            hash: "sha256:3b12…a09e",
+            title: "Oficio con campos ambiguos",
+            desc: "Ingresa un oficio escaneado con baja resolución donde el dígito de verificación presenta ruido visual.",
+            gate: "Automático",
+            gateType: "ok",
+            rules: [
+              "Documento recibido y clasificado como embargo",
+              "Alerta temprana de nitidez (180 DPI < 250 DPI)"
+            ],
+            exception: "Se habilita bandera de lectura asistida para la etapa de IA.",
+            rows: [
+              ["Archivo", "DEMO-014.pdf", "", "100%"],
+              ["Calidad scan", "Baja (180 DPI)", "warn", "62.0%"],
+              ["Estado", "Lectura asistida", "", "100%"]
+            ]
+          },
+          {
+            layer: "IA DOCUMENTAL",
+            shortLabel: "IA lee",
+            sla: "00:16",
+            latency: "12.6 s",
+            conf: "74.2%",
+            hash: "sha256:7d84…44f1",
+            title: "Extracción con alerta de homónimo",
+            desc: "El motor detecta dos clientes con nombres similares y confianza inferior al umbral. Se detiene el pase directo.",
+            gate: "Debajo de umbral",
+            gateType: "warn",
+            rules: [
+              "Confianza global (74.2%) inferior al umbral (95%)",
+              "2 coincidencias en directorio de clientes",
+              "Regla de prevención de falso positivo disparada"
+            ],
+            exception: "Kill-switch armado. Se prohíbe la afectación automática de cuentas.",
+            rows: [
+              ["Candidatos", "2 coincidencias", "warn", "71.5%"],
+              ["Cuantía", "$12.400.000", "", "96.2%"],
+              ["Riesgo", "Falso positivo posible", "warn", "—"]
+            ]
+          },
+          {
+            layer: "RPA",
+            shortLabel: "Robot ejecuta",
+            sla: "00:19",
+            latency: "3.1 s",
+            conf: "—",
+            hash: "sha256:1c09…e73b",
+            title: "Ejecución pausada por seguridad",
+            desc: "Por política de riesgo, el robot opera en modo solo lectura y no bloquea fondos hasta confirmar la identidad.",
+            gate: "Kill-switch activo",
+            gateType: "warn",
+            rules: [
+              "Modo solo lectura (RO) forzado por política BPM",
+              "Operación de bloqueo omitida por falta de certeza"
+            ],
+            exception: "KILL-SWITCH ACTIVO: fondos protegidos hasta validación humana.",
+            rows: [
+              ["Consulta lectura", "Solo observador", "", "—"],
+              ["Bloqueo saldo", "No ejecutado", "warn", "—"]
+            ]
+          },
+          {
+            layer: "BPM",
+            shortLabel: "BPM coordina",
+            sla: "00:22",
+            latency: "2.8 s",
+            conf: "100%",
+            hash: "sha256:6e5a…90c2",
+            title: "Enrutamiento a mesa de control",
+            desc: "Se crea una tarea priorizada con recorte visual del oficio para que un analista valide y libere el caso.",
+            gate: "Excepción humana",
+            gateType: "warn",
+            rules: [
+              "Asignación automática a Analista Senior #3",
+              "Evidencia de ambos candidatos adjunta en pantalla",
+              "Alarma de vencimiento configurada a 30 min del SLA"
+            ],
+            exception: "Caso en cola de excepción humana. SLA restante: 2 horas.",
+            rows: [
+              ["Cola asignada", "Analista Senior #3", "warn", "100%"],
+              ["SLA excepción", "2 horas restantes", "ok", "100%"],
+              ["Trazabilidad", "Bloqueo registrado", "ok", "100%"]
+            ]
+          }
+        ]
+      },
+      partial: {
+        id: "EMB-2026-029",
+        name: "Saldo parcial",
+        archSummary: "La lectura documental es perfecta (99.1%), pero al ejecutar la medida en el core bancario el RPA detecta que el saldo solo cubre el 40% de la orden. El BPM gestiona una respuesta parcial al juzgado y programa reconsultas automáticas cada 24 horas.",
+        archFlow: "Ingesta → IA Documental (99.1%) → RPA (Retención parcial 40%) → BPM (Oficio parcial + monitoreo 24 h)",
+        engines: {
+          ia: "Extrae identidad y cuantía ($8.000.000) con validación sintáctica y semántica sin fricción.",
+          rpa: "Retiene el máximo disponible ($3.200.000), calcula el remanente ($4.800.000) y emite el comprobante parcial.",
+          bpm: "Notifica al juzgado el cumplimiento parcial y crea un ciclo de reconsulta programada cada 24 horas."
+        },
+        steps: [
+          {
+            layer: "INGESTA",
+            shortLabel: "Recepción",
+            sla: "00:02",
+            latency: "1.9 s",
+            conf: "100%",
+            hash: "sha256:4a21…b55d",
+            title: "Oficio de embargo recibido",
+            desc: "Ingreso estándar con orden judicial de retención inmediata de fondos.",
+            gate: "Automático",
+            gateType: "ok",
+            rules: [
+              "Estructura PDF validada y firmada",
+              "Prioridad judicial clasificada como Alta"
+            ],
+            exception: "Sin excepciones en recepción.",
+            rows: [
+              ["Archivo", "DEMO-029.pdf", "", "100%"],
+              ["Cuantía ordenada", "$8.000.000", "", "100%"]
+            ]
+          },
+          {
+            layer: "IA DOCUMENTAL",
+            shortLabel: "IA lee",
+            sla: "00:10",
+            latency: "7.8 s",
+            conf: "99.1%",
+            hash: "sha256:8f02…d19a",
+            title: "Datos validados sin fricción",
+            desc: "Todos los campos obligatorios superaron las reglas de consistencia y validación sintáctica.",
+            gate: "Umbral ≥ 95%",
+            gateType: "ok",
+            rules: [
+              "Identidad extraída sin ambigüedad",
+              "Monto convertido y validado en COP ($8.000.000)"
+            ],
+            exception: "Pase directo autorizado hacia ejecución RPA.",
+            rows: [
+              ["Titular", "Persona de Prueba Tres", "", "99.4%"],
+              ["Prioridad", "Alta", "ok", "98.8%"]
+            ]
+          },
+          {
+            layer: "RPA",
+            shortLabel: "Robot ejecuta",
+            sla: "00:34",
+            latency: "23.5 s",
+            conf: "99.5%",
+            hash: "sha256:2d77…61f0",
+            title: "Retención parcial aplicada",
+            desc: "El saldo disponible cubre solo una fracción del monto solicitado; se asegura el máximo posible y se reporta el saldo pendiente.",
+            gate: "Cobertura incompleta",
+            gateType: "warn",
+            rules: [
+              "Retención máxima permitida aplicada ($3.200.000)",
+              "Remanente calculado y registrado ($4.800.000)"
+            ],
+            exception: "Cobertura del 40%. Se dispara subflujo de monitoreo recurrente.",
+            rows: [
+              ["Saldo retenido", "$3.200.000", "warn", "100%"],
+              ["Remanente", "$4.800.000", "warn", "100%"],
+              ["Comprobante", "Generado", "ok", "99.5%"]
+            ]
+          },
+          {
+            layer: "BPM",
+            shortLabel: "BPM coordina",
+            sla: "00:41",
+            latency: "6.9 s",
+            conf: "100%",
+            hash: "sha256:5c90…32e8",
+            title: "Seguimiento y oficio parcial",
+            desc: "Se emite respuesta parcial al juzgado y se programa monitoreo periódico automático para cubrir el remanente.",
+            gate: "Cierre + monitoreo",
+            gateType: "ok",
+            rules: [
+              "Oficio parcial generado con respaldo contable",
+              "Job de reconsulta programado cada 24 horas"
+            ],
+            exception: "Requiere visto bueno de supervisor para cierre de ciclo inicial.",
+            rows: [
+              ["Oficio respuesta", "Parcial remitido", "ok", "100%"],
+              ["Reconsulta", "Cada 24 h", "ok", "100%"],
+              ["Aprobación", "Supervisor", "warn", "—"]
+            ]
+          }
+        ]
+      }
+    };
+
+    let currentScenario = "std";
+    let currentStep = 0;
+    let currentTab = "audit";
+
+    const $ = (sel) => document.querySelector(sel);
+    const ICONS = {
+      ok: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>`,
+      warn: `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>`
+    };
+
+    function render() {
+      const sc = SCENARIOS[currentScenario];
+      const st = sc.steps[currentStep];
+
+      // Stepper
+      const stepper = $("#stepper");
+      stepper.innerHTML = sc.steps.map((s, i) => `
+        <li>
+          <button
+            type="button"
+            data-step="${i}"
+            aria-current="${i === currentStep ? "step" : "false"}"
+            class="step-btn w-full text-left cursor-pointer ${i < currentStep ? "done" : ""}"
+          >
+            <span class="step-bar"></span>
+            <span class="step-title block text-xs font-bold mt-1.5">${i + 1}. ${s.shortLabel}</span>
+          </button>
+        </li>
+      `).join("");
+
+      stepper.querySelectorAll(".step-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          currentStep = Number(btn.dataset.step);
+          render();
+        });
+      });
+
+      // Encabezado y métricas
+      $("#badge").textContent = st.layer;
+      $("#metricSla").textContent = st.sla;
+      $("#metricConf").textContent = st.conf;
+      $("#title").textContent = st.title;
+      $("#desc").textContent = st.desc;
+      $("#trace").textContent = `${sc.id} · Paso ${currentStep + 1}/${sc.steps.length}`;
+      $("#traceHash").textContent = st.hash;
+      $("#gate").textContent = st.gate;
+      $("#gateDot").style.backgroundColor = st.gateType === "warn" ? "var(--warn)" : "var(--ok)";
+
+      const headerEl = $("#stageHeader");
+      headerEl.classList.remove("animate-in");
+      void headerEl.offsetWidth;
+      headerEl.classList.add("animate-in");
+
+      // Filas de datos
+      $("#rows").innerHTML = st.rows.map(([key, value, flag, fieldConf], idx) => {
+        let valueHtml = `<strong class="text-sm font-semibold text-right">${value}</strong>`;
+        if (flag === "ok") {
+          valueHtml = `
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold" style="background-color: var(--ok-soft); color: var(--ok);">
+              ${ICONS.ok}
+              <span>${value}</span>
+            </span>`;
+        } else if (flag === "warn") {
+          valueHtml = `
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold" style="background-color: var(--warn-soft); color: var(--warn);">
+              ${ICONS.warn}
+              <span>${value}</span>
+            </span>`;
+        }
+
+        const confBadge = fieldConf && fieldConf !== "—"
+          ? `<span class="font-mono text-[11px] px-1.5 py-0.5 rounded-md hidden sm:inline-block" style="background-color: var(--surface); color: var(--muted); border: 1px solid var(--border);">${fieldConf}</span>`
+          : "";
+
+        return `
+          <div class="app-surface-2 rounded-xl px-3.5 py-3 flex items-center justify-between gap-3 animate-in" style="animation-delay: ${idx * 50}ms;">
+            <span class="text-xs sm:text-sm" style="color: var(--muted);">${key}</span>
+            <div class="flex items-center gap-2 shrink-0">
+              ${confBadge}
+              ${valueHtml}
+            </div>
+          </div>`;
+      }).join("");
+
+      // Reglas y excepciones
+      $("#rulesList").innerHTML = st.rules.map((r) => `
+        <li class="flex items-start gap-2">
+          <span class="mt-1.5 w-1.5 h-1.5 rounded-full shrink-0" style="background-color: var(--accent);"></span>
+          <span style="color: var(--ink);">${r}</span>
+        </li>`).join("");
+      $("#exceptionDesc").textContent = st.exception;
+      $("#stepLatency").textContent = st.latency;
+
+      // Análisis técnico
+      $("#archSummary").textContent = sc.archSummary;
+      $("#archFlow").textContent = sc.archFlow;
+      $("#archEngines").innerHTML = [
+        ["IA Documental", sc.engines.ia, "1"],
+        ["Ejecución RPA", sc.engines.rpa, "2"],
+        ["Orquestación BPM", sc.engines.bpm, "3"]
+      ].map(([title, body, num]) => `
+        <div class="app-surface-2 rounded-2xl p-3.5">
+          <div class="flex items-center gap-2 mb-1.5">
+            <span class="w-5 h-5 rounded-md text-[11px] font-bold flex items-center justify-center" style="background-color: var(--accent-soft); color: var(--accent);">${num}</span>
+            <h3 class="text-xs font-bold" style="color: var(--ink);">${title}</h3>
+          </div>
+          <p class="text-xs leading-relaxed" style="color: var(--muted);">${body}</p>
+        </div>`).join("");
+
+      // Pestañas
+      const isAudit = currentTab === "audit";
+      $("#tabAudit").setAttribute("aria-selected", String(isAudit));
+      $("#tabArch").setAttribute("aria-selected", String(!isAudit));
+      $("#panelAudit").classList.toggle("hidden", !isAudit);
+      $("#panelArch").classList.toggle("hidden", isAudit);
+
+      // Navegación
+      $("#prevBtn").disabled = currentStep === 0;
+      const isLast = currentStep === sc.steps.length - 1;
+      $("#nextLabel").textContent = isLast ? "Finalizar / Repetir" : "Siguiente";
+      $("#nextIcon").style.display = isLast ? "none" : "block";
+
+      // JSON
+      const payload = {
+        eventId: `evt_${sc.id.toLowerCase()}_0${currentStep + 1}`,
+        traceHash: st.hash,
+        scenarioId: sc.id,
+        scenarioName: sc.name,
+        stepIndex: currentStep + 1,
+        totalSteps: sc.steps.length,
+        layer: st.layer,
+        metrics: { slaElapsed: st.sla, stepLatency: st.latency, confidence: st.conf },
+        decisionGate: { label: st.gate, status: st.gateType },
+        rulesApplied: st.rules,
+        exceptionControl: st.exception,
+        fields: Object.fromEntries(st.rows.map(([k, v, f, c]) => [k, { value: v, status: f || "info", confidence: c }])),
+        simulatedData: true
+      };
+      $("#jsonView").textContent = JSON.stringify(payload, null, 2);
+    }
+
+    // Listeners
+    $("#tabAudit").addEventListener("click", () => { currentTab = "audit"; render(); });
+    $("#tabArch").addEventListener("click", () => { currentTab = "arch"; render(); });
+
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        currentScenario = chip.dataset.sc;
+        currentStep = 0;
+        document.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c === chip)));
+        render();
+      });
+    });
+
+    $("#prevBtn").addEventListener("click", () => {
+      if (currentStep > 0) { currentStep--; render(); }
+    });
+
+    $("#nextBtn").addEventListener("click", () => {
+      const len = SCENARIOS[currentScenario].steps.length;
+      currentStep = (currentStep + 1) % len;
+      render();
+    });
+
+    $("#resetBtn").addEventListener("click", () => {
+      currentStep = 0;
+      render();
+    });
+
+    $("#themeBtn").addEventListener("click", () => {
+      const root = document.documentElement;
+      const next = root.dataset.theme === "dark" ? "light" : "dark";
+      root.dataset.theme = next;
+      $("#themeLabel").textContent = next === "dark" ? "Claro" : "Oscuro";
+    });
+
+    $("#copyJsonBtn").addEventListener("click", () => {
+      const btn = $("#copyJsonBtn");
+      const text = $("#jsonView").textContent;
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      try {
+        document.execCommand("copy");
+        btn.textContent = "¡Copiado!";
+      } catch (e) {
+        btn.textContent = "Error al copiar";
+      }
+      document.body.removeChild(area);
+      setTimeout(() => { btn.textContent = "Copiar JSON"; }, 1800);
+    });
+
+    render();
+  </script>
+</body>
+</html>
